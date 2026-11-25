@@ -1,0 +1,18 @@
+INICIO RÁPIDO GREENSPOT - WINDOWS
+
+1. Extrae el ZIP.
+2. Abre PowerShell dentro de la carpeta greenspot_desde_cero.
+3. Ejecuta uno por uno:
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe manage.py makemigrations core
+   .\.venv\Scripts\python.exe manage.py migrate
+   .\.venv\Scripts\python.exe manage.py seed_demo --password "TuClaveDeDemostracion2026!"
+   .\.venv\Scripts\python.exe manage.py runserver
+4. Entra en http://127.0.0.1:8000/
+5. Usuario: operario_demo (o jefatura_demo). Clave: la que estableciste.
+6. Sigue los pasos de prueba del README.md.
+7. Ejecuta los tests: .\.venv\Scripts\python.exe manage.py test
+8. Guarda evidencias reales; NO marques pruebas aprobadas sin ejecutarlas.
+
+IMPORTANTE: Esta es una base académica, no validada con GreenSpot ni lista para producción.

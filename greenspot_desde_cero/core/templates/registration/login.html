@@ -1,0 +1,6 @@
+{% load static %}
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ingresar · GreenSpot</title><link rel="stylesheet" href="{% static 'core/styles.css' %}"></head>
+<body class="login-body"><main class="login-card"><div class="login-logo"><span class="brand-icon">↗</span><strong>greenspot</strong></div><p class="eyebrow">SISTEMA DE OPERACIONES</p><h1>Bienvenido</h1><p class="muted">Ingresa tus credenciales para continuar.</p>
+{% if form.errors %}<div class="alert error">Usuario o contraseña incorrectos.</div>{% endif %}
+<form method="post">{% csrf_token %}<label for="id_username">Usuario</label><input class="field" type="text" id="id_username" name="username" autocomplete="username" required autofocus><label for="id_password">Contraseña</label><input class="field" type="password" id="id_password" name="password" autocomplete="current-password" required><input type="hidden" name="next" value="{{ next }}"><button class="button button-primary block" type="submit">Iniciar sesión <span>→</span></button></form>
+<p class="login-help">Acceso exclusivo para personal autorizado.</p></main></body></html>

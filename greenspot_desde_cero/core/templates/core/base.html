@@ -1,0 +1,111 @@
+
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#146b45">
+    <title>{% block title %}GreenSpot · Control de producción{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'core/styles.css' %}">
+</head>
+<body>
+<div class="shell">
+
+    <aside class="sidebar">
+        <a href="{% url 'inicio' %}" class="brand">
+            <span class="brand-icon">↗</span>
+            <span>
+                <strong>greenspot</strong>
+                <small>Control de producción</small>
+            </span>
+        </a>
+
+        <div class="menu-label">OPERACIONES</div>
+
+        <nav aria-label="Navegación principal">
+            <a href="{% url 'inicio' %}" class="nav-link">
+                ⌂ <span>Panel principal</span>
+            </a>
+
+            <a href="{% url 'lotes' %}" class="nav-link">
+                ▦ <span>Lotes y trazabilidad</span>
+            </a>
+
+            <a href="{% url 'escanear_qr' %}" class="nav-link">
+                ▣ <span>Escanear código QR</span>
+            </a>
+
+            <a href="{% url 'lote_nuevo' %}" class="nav-link">
+                ＋ <span>Nueva recepción</span>
+            </a>
+
+            {% if user.is_superuser %}
+                <a href="{% url 'exportar_excel' %}" class="nav-link">
+                    ⇩ <span>Exportar Excel</span>
+                </a>
+            {% else %}
+                {% for grupo in user.groups.all %}
+                    {% if grupo.name == 'Jefatura' %}
+                        <a href="{% url 'exportar_excel' %}" class="nav-link">
+                            ⇩ <span>Exportar Excel</span>
+                        </a>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="online-dot"></span>
+            <span>Prototipo académico · EV3</span>
+        </div>
+    </aside>
+
+    <div class="workspace">
+        <header class="topbar">
+            <a href="{% url 'inicio' %}" class="mobile-brand">
+                greenspot
+            </a>
+
+            <span class="topbar-caption">
+                Recepción y trazabilidad de materiales
+            </span>
+
+            <div class="user-panel">
+                {% if user.is_authenticated %}
+                    <span class="username">{{ user.username }}</span>
+
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button class="button button-ghost" type="submit">
+                            Salir
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="main">
+            {% if messages %}
+                <div class="messages" role="status">
+                    {% for msg in messages %}
+                        <div class="alert {% if msg.tags %}{{ msg.tags }}{% endif %}">
+                            {{ msg }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer>
+            GreenSpot · Proyecto Integrado · Entorno de demostración.
+            No contiene datos productivos reales.
+        </footer>
+    </div>
+</div>
+
+<script src="{% static 'core/app.js' %}" defer></script>
+</body>
+</html>

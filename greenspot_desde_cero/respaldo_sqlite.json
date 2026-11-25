@@ -1,0 +1,323 @@
+[
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "Operario",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "Jefatura",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "TI",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$TSeVrYhRExYv64vczRhXSe$KD37P0Hn5Q+Lhsi8TfzZNJDDl4zBDalCuFyy82pTcrk=",
+    "last_login": "2026-11-18T04:24:39.077Z",
+    "is_superuser": false,
+    "username": "operario_demo",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2026-11-18T04:06:33.265Z",
+    "groups": [
+      [
+        "Operario"
+      ]
+    ],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$A7Xl7JIixs7cbA18KbS8OZ$yQJj1JrgnFvwsZPP6HXdXP3boFsULQ4L3XCfO4FS8v0=",
+    "last_login": "2026-11-18T04:25:13.690Z",
+    "is_superuser": false,
+    "username": "jefatura_demo",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2026-11-18T04:06:33.809Z",
+    "groups": [
+      [
+        "Jefatura"
+      ]
+    ],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$b60Mlujg8m2c36DHqjqnSq$SVVtaVyoqaBC61ZJ2CTd8gOEyYjqA6W1maegUyDIXGw=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "ti_demo",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2026-11-18T04:06:34.273Z",
+    "groups": [
+      [
+        "TI"
+      ]
+    ],
+    "user_permissions": []
+  }
+},
+{
+  "model": "core.material",
+  "pk": 1,
+  "fields": {
+    "codigo": "HDPE",
+    "nombre": "Soplado alta densidad"
+  }
+},
+{
+  "model": "core.material",
+  "pk": 2,
+  "fields": {
+    "codigo": "LDPE",
+    "nombre": "Rotomoldado baja densidad"
+  }
+},
+{
+  "model": "core.material",
+  "pk": 3,
+  "fields": {
+    "codigo": "EPS",
+    "nombre": "Plumavit"
+  }
+},
+{
+  "model": "core.proveedor",
+  "pk": 1,
+  "fields": {
+    "nombre": "Proveedor de demostración"
+  }
+},
+{
+  "model": "core.turno",
+  "pk": 1,
+  "fields": {
+    "nombre": "Turno día"
+  }
+},
+{
+  "model": "core.turno",
+  "pk": 2,
+  "fields": {
+    "nombre": "Turno noche"
+  }
+},
+{
+  "model": "core.maquina",
+  "pk": 1,
+  "fields": {
+    "nombre": "Molino"
+  }
+},
+{
+  "model": "core.maquina",
+  "pk": 2,
+  "fields": {
+    "nombre": "Extrusora"
+  }
+},
+{
+  "model": "core.maquina",
+  "pk": 3,
+  "fields": {
+    "nombre": "Compactadora"
+  }
+},
+{
+  "model": "core.maquina",
+  "pk": 4,
+  "fields": {
+    "nombre": "Corte"
+  }
+},
+{
+  "model": "core.lote",
+  "pk": 1,
+  "fields": {
+    "codigo": "1",
+    "material": 1,
+    "proveedor": 1,
+    "turno": 1,
+    "fecha": "2026-12-11",
+    "estado": "CERRADO",
+    "observaciones": "",
+    "creado_por": [
+      "operario_demo"
+    ],
+    "creado_en": "2026-11-18T04:08:40.959Z"
+  }
+},
+{
+  "model": "core.lote",
+  "pk": 2,
+  "fields": {
+    "codigo": "2",
+    "material": 1,
+    "proveedor": 1,
+    "turno": 1,
+    "fecha": "2026-12-11",
+    "estado": "ABIERTO",
+    "observaciones": "",
+    "creado_por": [
+      "operario_demo"
+    ],
+    "creado_en": "2026-11-18T04:10:23.213Z"
+  }
+},
+{
+  "model": "core.pesaje",
+  "pk": 1,
+  "fields": {
+    "lote": 1,
+    "etapa": "RECEPCION",
+    "kilos": "1000.000",
+    "maquina": null,
+    "observaciones": "",
+    "registrado_por": [
+      "operario_demo"
+    ],
+    "fecha": "2026-11-18T04:08:40.961Z",
+    "id_operacion": "3d8e5b99-fdae-4b77-8b77-4ac83734e45c"
+  }
+},
+{
+  "model": "core.pesaje",
+  "pk": 2,
+  "fields": {
+    "lote": 2,
+    "etapa": "RECEPCION",
+    "kilos": "1.000",
+    "maquina": null,
+    "observaciones": "",
+    "registrado_por": [
+      "operario_demo"
+    ],
+    "fecha": "2026-11-18T04:10:23.226Z",
+    "id_operacion": "92d64d09-73a9-4827-8499-98b15ec092a6"
+  }
+},
+{
+  "model": "core.pesaje",
+  "pk": 3,
+  "fields": {
+    "lote": 1,
+    "etapa": "TRITURADO",
+    "kilos": "910.000",
+    "maquina": 1,
+    "observaciones": "",
+    "registrado_por": [
+      "operario_demo"
+    ],
+    "fecha": "2026-11-18T04:10:57.171Z",
+    "id_operacion": "ca8d0ba1-98d2-40ac-8563-b5eef93292fb"
+  }
+},
+{
+  "model": "core.pesaje",
+  "pk": 4,
+  "fields": {
+    "lote": 1,
+    "etapa": "EXTRUSION",
+    "kilos": "820.000",
+    "maquina": 2,
+    "observaciones": "",
+    "registrado_por": [
+      "operario_demo"
+    ],
+    "fecha": "2026-11-18T04:11:10.059Z",
+    "id_operacion": "0486c1c1-c6f8-40de-bd89-3ae418c40134"
+  }
+},
+{
+  "model": "core.eventopendiente",
+  "pk": 1,
+  "fields": {
+    "id_evento": "c589f15a-96b2-4580-aea6-9d82e07816c8",
+    "tipo": "lote_creado",
+    "contenido": {
+      "id_lote": 1,
+      "codigo": "1",
+      "actor": 1,
+      "peso_inicial": "1000"
+    },
+    "creado_en": "2026-11-18T04:08:40.962Z",
+    "enviado_en": null
+  }
+},
+{
+  "model": "core.eventopendiente",
+  "pk": 2,
+  "fields": {
+    "id_evento": "cf4b67de-5db5-4f72-aff9-a6f451968eae",
+    "tipo": "lote_creado",
+    "contenido": {
+      "id_lote": 2,
+      "codigo": "2",
+      "actor": 1,
+      "peso_inicial": "1.000"
+    },
+    "creado_en": "2026-11-18T04:10:23.227Z",
+    "enviado_en": null
+  }
+},
+{
+  "model": "core.eventopendiente",
+  "pk": 3,
+  "fields": {
+    "id_evento": "260a3f6c-42ce-467d-976b-f33f9866a441",
+    "tipo": "pesaje_creado",
+    "contenido": {
+      "id_lote": 1,
+      "id_pesaje": 3,
+      "actor": 1,
+      "etapa": "TRITURADO",
+      "kilos": "910"
+    },
+    "creado_en": "2026-11-18T04:10:57.178Z",
+    "enviado_en": null
+  }
+},
+{
+  "model": "core.eventopendiente",
+  "pk": 4,
+  "fields": {
+    "id_evento": "b62505e0-2a4c-4783-80ed-a9ead3c2aca4",
+    "tipo": "pesaje_creado",
+    "contenido": {
+      "id_lote": 1,
+      "id_pesaje": 4,
+      "actor": 1,
+      "etapa": "EXTRUSION",
+      "kilos": "820"
+    },
+    "creado_en": "2026-11-18T04:11:10.065Z",
+    "enviado_en": null
+  }
+}
+]

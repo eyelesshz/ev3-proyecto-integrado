@@ -1,0 +1,116 @@
+"""Pruebas para ejecutar con: python manage.py test"""
+from datetime import date
+from decimal import Decimal
+from django.contrib.auth.models import Group,User
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.urls import reverse
+from .forms import LoteForm
+from .models import BloqueEPS, Correccion, EventoPendiente, Lote, Maquina, Material, Pesaje, Proveedor, Turno
+from .services import crear_lote,registrar_bloque,registrar_pesaje,corregir_pesaje,siguiente_etapa
+
+class BaseGreenSpot(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.operario=User.objects.create_user(username='operario',password='ContrasenaSegura012!')
+        cls.jefa=User.objects.create_user(username='jefatura',password='ContrasenaSegura012!')
+        cls.sinrol=User.objects.create_user(username='invitado',password='ContrasenaSegura012!')
+        g,_=Group.objects.get_or_create(name='Operario');cls.operario.groups.add(g)
+        g,_=Group.objects.get_or_create(name='Jefatura');cls.jefa.groups.add(g)
+        cls.hdpe=Material.objects.create(codigo='HDPE',nombre='Alta densidad')
+        cls.eps=Material.objects.create(codigo='EPS',nombre='Plumavit')
+        cls.proveedor=Proveedor.objects.create(nombre='Proveedor de prueba')
+        cls.turno=Turno.objects.create(nombre='Día')
+        cls.maquina=Maquina.objects.create(nombre='Molino')
+    def alta(self,codigo='LOTE-001',material=None,peso='1000.000'):
+        form=LoteForm(data={'codigo':codigo,'material':(material or self.hdpe).pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','observaciones':'Prueba académica','peso_inicial':peso})
+        assert form.is_valid(),form.errors
+        return crear_lote(form=form,usuario=self.operario)
+
+class ReglasNegocioTest(BaseGreenSpot):
+    def test_alta_crea_lote_recepcion_y_auditoria(self):
+        lote=self.alta()
+        self.assertEqual(lote.peso_inicial(),Decimal('1000.000'))
+        self.assertEqual(lote.pesajes.count(),1)
+        self.assertEqual(EventoPendiente.objects.count(),1)
+        self.assertEqual(siguiente_etapa(lote),'TRITURADO')
+    def test_secuencia_y_merma_correcta(self):
+        lote=self.alta()
+        registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('910'),usuario=self.operario)
+        registrar_pesaje(lote_id=lote.pk,etapa='EXTRUSION',kilos=Decimal('820'),usuario=self.operario)
+        lote.refresh_from_db()
+        self.assertEqual(lote.merma_kg(),Decimal('180'))
+        self.assertEqual(lote.merma_porcentaje(),Decimal('18.00'))
+        self.assertEqual(lote.estado,'CERRADO')
+        self.assertEqual(EventoPendiente.objects.count(),3)
+    def test_peso_negativo_rechazado(self):
+        lote=self.alta()
+        with self.assertRaises(ValidationError): registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('-5'),usuario=self.operario)
+        self.assertEqual(lote.pesajes.count(),1)
+    def test_peso_superior_a_anterior_rechazado(self):
+        lote=self.alta()
+        with self.assertRaises(ValidationError):registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('1050'),usuario=self.operario)
+    def test_salto_de_etapa_rechazado(self):
+        lote=self.alta()
+        with self.assertRaises(ValidationError):registrar_pesaje(lote_id=lote.pk,etapa='EXTRUSION',kilos=Decimal('800'),usuario=self.operario)
+    def test_doble_registro_de_etapa_rechazado(self):
+        lote=self.alta()
+        registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
+        with self.assertRaises(ValidationError):registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
+        self.assertEqual(lote.pesajes.count(),2)
+    def test_eps_suma_nueve_bloques_y_cierra(self):
+        lote=self.alta('EPS-1',material=self.eps)
+        for n in range(1,10):registrar_bloque(lote_id=lote.pk,numero=n,kilos=Decimal('30'),usuario=self.operario)
+        lote.refresh_from_db()
+        self.assertEqual(lote.estado,'CERRADO')
+        self.assertEqual(lote.peso_final(),Decimal('270'))
+        self.assertEqual(lote.pallet.bloques.count(),9)
+    def test_bloque_duplicado_no_se_guarda(self):
+        lote=self.alta('EPS-2',material=self.eps)
+        registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
+        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
+        self.assertEqual(BloqueEPS.objects.count(),1)
+    def test_eps_no_supera_peso_entrada(self):
+        lote=self.alta('EPS-3',material=self.eps,peso='50')
+        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('55'),usuario=self.operario)
+    def test_correccion_audita_antes_despues(self):
+        lote=self.alta()
+        pesaje=registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
+        corregir_pesaje(pesaje_id=pesaje.pk,kilos=Decimal('870'),motivo='Error en digitación del peso',usuario=self.jefa)
+        pesaje.refresh_from_db()
+        self.assertEqual(pesaje.kilos,Decimal('870'))
+        self.assertEqual(Correccion.objects.get(pesaje=pesaje).kilos_anteriores,Decimal('900'))
+
+class VistasYPermisosTest(BaseGreenSpot):
+    def test_anonimo_redirige_login(self):
+        self.assertEqual(self.client.get(reverse('lotes')).status_code,302)
+    def test_operario_crea_lote_por_formulario(self):
+        self.client.force_login(self.operario)
+        resp=self.client.post(reverse('lote_nuevo'),{'codigo':'WEB-1','material':self.hdpe.pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','peso_inicial':'500.000','observaciones':''})
+        self.assertEqual(resp.status_code,302)
+        self.assertTrue(Lote.objects.filter(codigo='WEB-1').exists())
+    def test_usuario_sin_rol_no_puede_crear(self):
+        self.client.force_login(self.sinrol)
+        self.assertEqual(self.client.get(reverse('lote_nuevo')).status_code,403)
+    def test_operario_no_exporta(self):
+        self.client.force_login(self.operario)
+        self.assertEqual(self.client.get(reverse('exportar_excel')).status_code,403)
+    def test_jefatura_exporta_excel(self):
+        self.alta()
+        self.client.force_login(self.jefa)
+        resp=self.client.get(reverse('exportar_excel'))
+        self.assertEqual(resp.status_code,200)
+        self.assertEqual(resp.content[:2],b'PK')
+    def test_operario_no_corrige_pesaje(self):
+        lote=self.alta()
+        self.client.force_login(self.operario)
+        self.assertEqual(self.client.get(reverse('corregir_pesaje',args=[lote.pesajes.first().pk])).status_code,403)
+    def test_qr_es_png(self):
+        lote=self.alta()
+        self.client.force_login(self.operario)
+        respuesta=self.client.get(reverse('lote_qr',args=[lote.pk]))
+        self.assertEqual(respuesta.status_code,200)
+        self.assertTrue(respuesta.content.startswith(b'\x89PNG'))
+    def test_login_post_cuenta_valida(self):
+        self.assertTrue(self.client.login(username='operario',password='ContrasenaSegura012!'))
+        self.assertEqual(self.client.get(reverse('inicio')).status_code,200)
