@@ -15,7 +15,8 @@ Este proyecto **no es un producto aprobado por la empresa ni un despliegue real*
 - Prevención de pesos negativos, etapas fuera de orden y repeticiones de etapa.
 - Correcciones de jefatura con motivo, valores anterior/nuevo y auditoría.
 - Exportación XLSX usando openpyxl. **No reproduce todavía la planilla exacta de GreenSpot porque no se adjuntó el modelo original**.
-- QR por lote que lleva a su página de trazabilidad, y pantalla de escaneo con `BarcodeDetector` cuando el navegador es compatible (alternativa manual incluida).
+- QR por lote que lleva a su página de trazabilidad, y un QR fijo de planta que abre la selección de lotes abiertos para registrar pesajes tras iniciar sesión.
+- Pantalla de escaneo con `BarcodeDetector` cuando el navegador es compatible (alternativa manual incluida).
 - `EventoPendiente` (outbox) para persistir auditoría en SQL y sincronizar a MongoDB sin perder eventos ante caídas temporales.
 - Pruebas automatizadas en `core/tests.py`.
 
@@ -60,9 +61,22 @@ Accede a http://127.0.0.1:8000/admin/ con esa cuenta, donde puedes mantener cat�
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-Las pruebas usan una base temporal creada por Django. Guarda captura de la salida y registra la fecha, versión, resultados y entorno. **Las pruebas no se han ejecutado en este contenedor**, ya que no fue posible descargar Django; ejecuta el comando en tu computador para validar el funcionamiento final y corregir cualquier problema.
+Las pruebas usan una base temporal creada por Django. Ejecuta el comando en el entorno que quieras validar y guarda la salida junto con la fecha, versión y resultados.
 
-## Usar PostgreSQL + MongoDB (etapa posterior)
+## Desplegar en Render con Supabase
+
+El repositorio incluye `render.yaml` en la raíz y configura el servicio para usar PostgreSQL gestionado por Supabase.
+
+1. Crea un proyecto PostgreSQL en Supabase y copia su cadena de conexión **Shared Pooler, Session mode**. Render puede no alcanzar el host de conexión directa IPv6 de Supabase; usa la cadena del pooler con SSL.
+2. En Render crea un Blueprint desde este repositorio. El directorio raíz de la aplicación es `greenspot_desde_cero`. Al sincronizar el Blueprint, ingresa la cadena de conexión de Supabase cuando se solicite `DATABASE_URL`.
+3. Render genera `DJANGO_SECRET_KEY` y configura `DJANGO_DEBUG=0`. El host `onrender.com` se agrega automáticamente a `ALLOWED_HOSTS` y a `CSRF_TRUSTED_ORIGINS`. Para un dominio propio, agrega también ese host a `DJANGO_ALLOWED_HOSTS` y su origen HTTPS a `CSRF_TRUSTED_ORIGINS`.
+4. El despliegue ejecuta `collectstatic` y aplica las migraciones antes de iniciar Gunicorn. El Blueprint ejecuta las migraciones al arrancar para simplificar este prototipo de una instancia; antes de escalar, muévelas a un paso de despliegue único. Crea el usuario administrador desde un entorno conectado a esa base y asigna los grupos de acceso necesarios.
+5. Una base Supabase nueva no incluye los datos de `db.sqlite3`; las migraciones crean el esquema, pero la importación de datos locales es un paso separado. No uses las cuentas de demostración en producción.
+6. Imprime un QR nuevo desde el dominio HTTPS de Render; no reutilices el QR con la dirección local.
+
+Guarda `DATABASE_URL` y cualquier otra credencial únicamente en variables de entorno secretas. No las agregues a Git ni las compartas en mensajes.
+
+## Usar PostgreSQL + MongoDB localmente (opcional)
 
 La base por defecto es SQLite para aprender. Para usar PostgreSQL:
 
@@ -82,6 +96,7 @@ La base por defecto es SQLite para aprender. Para usar PostgreSQL:
 - La corrección de un pallet EPS completado requiere una operación específica de corrección de bloques, aún no implementada.
 - No se dispone del Excel original aprobado por jefatura ni de un acta que confirme la regla de nueve bloques.
 - El QR contiene una URL de acceso al sistema; su lectura no concede permisos sin autenticación. Para abrirlo desde otro dispositivo, inicia el servidor con una IP LAN accesible y configura `DJANGO_ALLOWED_HOSTS`. Si usas la cámara integrada en la web, necesita HTTPS o localhost y un navegador compatible. No envíes credenciales por HTTP en redes no confiables.
+- El QR fijo de planta se puede abrir para imprimir desde la página de lotes. Imprímelo usando la URL HTTPS o el host de red al que tendrán acceso los celulares; el código no almacena credenciales ni identifica un lote.
 - Los usuarios `*_demo` no deben utilizarse en ambientes productivos.
 
 ## Organización de carpetas
@@ -93,8 +108,15 @@ greenspot/
 ├── core/
 │   ├── models.py             # tablas y relaciones
 │   ├── forms.py              # formularios
-│   ├── services.py           # reglas, auditoría y cálculos
-│   ├── views.py              # pantallas y acciones
+│   ├── services/
+│   │   ├── production.py     # recepción, pesajes y flujo de producción
+│   │   └── audit.py          # correcciones auditables
+│   ├── views/
+│   │   ├── production.py     # pantallas y acciones de producción
+│   │   ├── audit.py          # correcciones
+│   │   ├── reports.py        # exportación Excel
+│   │   ├── qr.py             # generación y escaneo QR
+│   │   └── common.py         # permisos compartidos
 │   ├── urls.py               # rutas
 │   ├── admin.py              # mantenimiento administrativo
 │   ├── tests.py              # pruebas automatizadas

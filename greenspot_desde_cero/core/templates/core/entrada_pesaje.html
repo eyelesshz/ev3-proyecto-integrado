@@ -1,0 +1,25 @@
+{% extends 'core/base.html' %}{% block title %}Registrar pesaje · GreenSpot{% endblock %}{% block content %}
+<div class="page-heading"><div><div class="eyebrow">OPERACIONES · GREENSPOT</div><h1>Registrar pesaje</h1><p class="muted">Busca y selecciona el lote abierto que estás pesando.</p></div></div>
+<section class="panel">
+    <form method="get" action="{% url 'entrada_pesaje' %}" class="filters">
+        <div class="filter-field"><label for="q">Buscar lote, proveedor o material</label><input type="search" class="field" id="q" name="q" value="{{ q }}" placeholder="Ej: LOTE-001, HDPE"></div>
+        <button class="button button-primary" type="submit">Buscar</button>
+    </form>
+    <div class="info-grid">
+        {% for lote in lotes %}
+            <article class="panel">
+                <h2>{{ lote.codigo }}</h2>
+                <p class="muted">{{ lote.material.nombre }} · {{ lote.proveedor.nombre }}</p>
+                <p><strong>Fecha:</strong> {{ lote.fecha|date:'d/m/Y' }}</p>
+                {% if lote.material.codigo == 'EPS' %}
+                    <a class="button button-primary block" href="{% url 'nuevo_bloque' lote.pk %}">Registrar bloque EPS</a>
+                {% else %}
+                    <a class="button button-primary block" href="{% url 'pesaje_nuevo' lote.pk %}">Continuar al formulario de pesaje</a>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p class="empty">{% if q %}No se encontraron lotes abiertos que coincidan con la búsqueda.{% else %}No hay lotes abiertos disponibles para pesar.{% endif %}</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

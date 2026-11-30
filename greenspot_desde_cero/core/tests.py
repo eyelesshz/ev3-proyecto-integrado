@@ -1,6 +1,8 @@
 """Pruebas para ejecutar con: python manage.py test"""
 from datetime import date
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
+
 from django.contrib.auth.models import Group,User
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -84,6 +86,29 @@ class ReglasNegocioTest(BaseGreenSpot):
 class VistasYPermisosTest(BaseGreenSpot):
     def test_anonimo_redirige_login(self):
         self.assertEqual(self.client.get(reverse('lotes')).status_code,302)
+    def test_entrada_pesaje_anonimo_vuelve_a_la_ruta_despues_del_login(self):
+        respuesta=self.client.get(reverse('entrada_pesaje'))
+        self.assertEqual(respuesta.status_code,302)
+        self.assertEqual(urlparse(respuesta['Location']).path,reverse('login'))
+        self.assertEqual(parse_qs(urlparse(respuesta['Location']).query)['next'],[reverse('entrada_pesaje')])
+    def test_entrada_pesaje_solo_muestra_lotes_abiertos(self):
+        abierto=self.alta('ABIERTO-1')
+        cerrado=self.alta('CERRADO-1')
+        Lote.objects.filter(pk=cerrado.pk).update(estado='CERRADO')
+        self.client.force_login(self.operario)
+        respuesta=self.client.get(reverse('entrada_pesaje'))
+        self.assertEqual(respuesta.status_code,200)
+        self.assertContains(respuesta,abierto.codigo)
+        self.assertNotContains(respuesta,cerrado.codigo)
+        self.assertContains(respuesta,reverse('pesaje_nuevo',args=[abierto.pk]))
+    def test_entrada_pesaje_envia_eps_al_formulario_de_bloque(self):
+        lote=self.alta('EPS-ABIERTO',material=self.eps)
+        self.client.force_login(self.operario)
+        respuesta=self.client.get(reverse('entrada_pesaje'))
+        self.assertContains(respuesta,reverse('nuevo_bloque',args=[lote.pk]))
+    def test_usuario_sin_rol_no_puede_abrir_entrada_pesaje(self):
+        self.client.force_login(self.sinrol)
+        self.assertEqual(self.client.get(reverse('entrada_pesaje')).status_code,403)
     def test_operario_crea_lote_por_formulario(self):
         self.client.force_login(self.operario)
         resp=self.client.post(reverse('lote_nuevo'),{'codigo':'WEB-1','material':self.hdpe.pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','peso_inicial':'500.000','observaciones':''})
@@ -110,6 +135,12 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.client.force_login(self.operario)
         respuesta=self.client.get(reverse('lote_qr',args=[lote.pk]))
         self.assertEqual(respuesta.status_code,200)
+        self.assertTrue(respuesta.content.startswith(b'\x89PNG'))
+    def test_qr_fijo_de_planta_es_png(self):
+        self.client.force_login(self.operario)
+        respuesta=self.client.get(reverse('codigo_qr_pesaje'))
+        self.assertEqual(respuesta.status_code,200)
+        self.assertEqual(respuesta['Content-Type'],'image/png')
         self.assertTrue(respuesta.content.startswith(b'\x89PNG'))
     def test_login_post_cuenta_valida(self):
         self.assertTrue(self.client.login(username='operario',password='ContrasenaSegura012!'))

@@ -1,0 +1,80 @@
+from io import BytesIO
+
+from django.http import HttpResponse
+from django.views.decorators.http import require_GET
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+
+from ..models import Lote
+from .common import requiere_rol
+
+
+def excel_seguro(valor):
+    if isinstance(valor, str) and valor.lstrip()[:1] in ('=', '+', '-', '@', '\t', '\r', '\n'):
+        return "'" + valor
+    return valor
+
+
+@requiere_rol('Jefatura')
+@require_GET
+def exportar_excel(request):
+    lotes = (
+        Lote.objects.select_related('material', 'proveedor', 'turno', 'creado_por')
+        .prefetch_related('pesajes')
+        .order_by('fecha', 'codigo')
+    )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Producción GreenSpot'
+    ws.append(
+        [
+            'Código de lote',
+            'Fecha',
+            'Material',
+            'Proveedor',
+            'Turno',
+            'Recepción (kg)',
+            'Triturado (kg)',
+            'Extrusión (kg)',
+            'Compactado EPS (kg)',
+            'Merma (kg)',
+            'Merma (%)',
+            'Estado',
+        ]
+    )
+    for lote in lotes:
+        pesos = {pesaje.etapa: pesaje.kilos for pesaje in lote.pesajes.all()}
+        fila = [
+            lote.codigo,
+            lote.fecha.isoformat(),
+            lote.material.codigo,
+            lote.proveedor.nombre,
+            lote.turno.nombre,
+            pesos.get('RECEPCION'),
+            pesos.get('TRITURADO'),
+            pesos.get('EXTRUSION'),
+            pesos.get('COMPACTADO'),
+            lote.merma_kg(),
+            lote.merma_porcentaje(),
+            lote.estado,
+        ]
+        ws.append([excel_seguro(valor) for valor in fila])
+    ws.freeze_panes = 'A2'
+    ws.auto_filter.ref = ws.dimensions
+    for celda in ws[1]:
+        celda.font = Font(bold=True, color='FFFFFF')
+        celda.fill = PatternFill('solid', fgColor='146B45')
+    for columna in ws.columns:
+        letra = columna[0].column_letter
+        ws.column_dimensions[letra].width = min(
+            max(max(len(str(celda.value or '')) for celda in columna) + 3, 14),
+            38,
+        )
+    data = BytesIO()
+    wb.save(data)
+    respuesta = HttpResponse(
+        data.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    respuesta['Content-Disposition'] = 'attachment; filename="greenspot_produccion.xlsx"'
+    return respuesta
