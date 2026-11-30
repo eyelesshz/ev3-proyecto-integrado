@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: greenspot
+    runtime: python
+    plan: free
+    rootDir: greenspot_desde_cero
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn greenspot.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /cuentas/ingresar/
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: POSTGRES_SSLMODE
+        value: require
