@@ -30,7 +30,6 @@ class PesajeForm(EstiloFormMixin,forms.Form):
         self._estilos()
 
 class BloqueForm(EstiloFormMixin,forms.Form):
-    numero = forms.IntegerField(label='Número de bloque',min_value=1,max_value=99)
     kilos = forms.DecimalField(label='Peso (kg)',max_digits=12,decimal_places=3,min_value=Decimal('0.001'))
     maquina = forms.ModelChoiceField(label='Máquina',queryset=None)
     def __init__(self,*args,**kwargs):

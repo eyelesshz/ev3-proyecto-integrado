@@ -113,7 +113,7 @@ def registrar_pesaje(*, lote_id, etapa, kilos, usuario, maquina=None, observacio
 
 
 @transaction.atomic
-def registrar_bloque(*, lote_id, numero, kilos, usuario, maquina=None):
+def registrar_bloque(*, lote_id, kilos, usuario, maquina=None):
     lote = Lote.objects.select_for_update().select_related('material').get(pk=lote_id)
     if lote.material.codigo != 'EPS' or lote.estado == 'CERRADO':
         raise ValidationError('Este lote no admite bloques EPS.')
@@ -121,10 +121,17 @@ def registrar_bloque(*, lote_id, numero, kilos, usuario, maquina=None):
         raise ValidationError('Debes seleccionar una máquina para el bloque EPS.')
     pallet = lote.pallet
     kilos = validar_positivo(kilos)
-    if numero < 1 or numero > pallet.objetivo_bloques:
-        raise ValidationError('Número de bloque fuera del objetivo del pallet.')
-    if pallet.bloques.filter(numero=numero).exists():
-        raise ValidationError('Este número de bloque ya fue ingresado.')
+    numeros_registrados = set(pallet.bloques.values_list('numero', flat=True))
+    numero = next(
+        (
+            siguiente
+            for siguiente in range(1, pallet.objetivo_bloques + 1)
+            if siguiente not in numeros_registrados
+        ),
+        None,
+    )
+    if numero is None:
+        raise ValidationError('El pallet ya completó los bloques previstos.')
     acumulado = pallet.total() + kilos
     if acumulado > lote.peso_inicial():
         raise ValidationError('La suma de bloques supera el peso recibido.')

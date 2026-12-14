@@ -171,7 +171,6 @@ def nuevo_bloque(request, pk):
         try:
             registrar_bloque(
                 lote_id=lote.pk,
-                numero=form.cleaned_data['numero'],
                 kilos=form.cleaned_data['kilos'],
                 maquina=form.cleaned_data['maquina'],
                 usuario=request.user,
@@ -188,7 +187,8 @@ def nuevo_bloque(request, pk):
             'form': form,
             'titulo': 'Registrar bloque EPS',
             'descripcion': (
-                f'Lote {lote.codigo} · Pallet de 9 bloques '
+                f'Lote {lote.codigo} · El número de bloque se asigna automáticamente. '
+                'Pallet de 9 bloques '
                 '(supuesto pendiente de aprobación del cliente).'
             ),
         },
