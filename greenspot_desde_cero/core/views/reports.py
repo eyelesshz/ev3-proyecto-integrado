@@ -15,12 +15,20 @@ def excel_seguro(valor):
     return valor
 
 
+def merma_entre_etapas(pesos, etapa_anterior, etapa_actual):
+    peso_anterior = pesos.get(etapa_anterior)
+    peso_actual = pesos.get(etapa_actual)
+    if peso_anterior is None or peso_actual is None:
+        return None
+    return peso_anterior - peso_actual
+
+
 @requiere_rol('Jefatura')
 @require_GET
 def exportar_excel(request):
     lotes = (
         Lote.objects.select_related('material', 'proveedor', 'turno', 'creado_por')
-        .prefetch_related('pesajes')
+        .prefetch_related('pesajes__maquina')
         .order_by('fecha', 'codigo')
     )
     wb = Workbook()
@@ -35,15 +43,22 @@ def exportar_excel(request):
             'Turno',
             'Recepción (kg)',
             'Triturado (kg)',
+            'Máquina de triturado',
+            'Merma de triturado (kg)',
             'Extrusión (kg)',
+            'Máquina de extrusión',
+            'Merma de extrusión (kg)',
             'Compactado EPS (kg)',
+            'Máquina de compactado EPS',
+            'Merma de compactado EPS (kg)',
             'Merma (kg)',
             'Merma (%)',
             'Estado',
         ]
     )
     for lote in lotes:
-        pesos = {pesaje.etapa: pesaje.kilos for pesaje in lote.pesajes.all()}
+        pesajes = {pesaje.etapa: pesaje for pesaje in lote.pesajes.all()}
+        pesos = {etapa: pesaje.kilos for etapa, pesaje in pesajes.items()}
         fila = [
             lote.codigo,
             lote.fecha.isoformat(),
@@ -52,8 +67,20 @@ def exportar_excel(request):
             lote.turno.nombre,
             pesos.get('RECEPCION'),
             pesos.get('TRITURADO'),
+            pesajes['TRITURADO'].maquina.nombre
+            if pesajes.get('TRITURADO') and pesajes['TRITURADO'].maquina_id
+            else '',
+            merma_entre_etapas(pesos, 'RECEPCION', 'TRITURADO'),
             pesos.get('EXTRUSION'),
+            pesajes['EXTRUSION'].maquina.nombre
+            if pesajes.get('EXTRUSION') and pesajes['EXTRUSION'].maquina_id
+            else '',
+            merma_entre_etapas(pesos, 'TRITURADO', 'EXTRUSION'),
             pesos.get('COMPACTADO'),
+            pesajes['COMPACTADO'].maquina.nombre
+            if pesajes.get('COMPACTADO') and pesajes['COMPACTADO'].maquina_id
+            else '',
+            merma_entre_etapas(pesos, 'RECEPCION', 'COMPACTADO'),
             lote.merma_kg(),
             lote.merma_porcentaje(),
             lote.estado,

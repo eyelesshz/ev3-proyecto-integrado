@@ -1,12 +1,14 @@
 """Pruebas para ejecutar con: python manage.py test"""
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth.models import Group,User
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from openpyxl import load_workbook
 from .forms import LoteForm
 from .models import BloqueEPS, Correccion, EventoPendiente, Lote, Maquina, Material, Pesaje, Proveedor, Turno
 from .services import crear_lote,registrar_bloque,registrar_pesaje,corregir_pesaje,siguiente_etapa
@@ -129,11 +131,22 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.client.force_login(self.operario)
         self.assertEqual(self.client.get(reverse('exportar_excel')).status_code,403)
     def test_jefatura_exporta_excel(self):
-        self.alta()
+        lote=self.alta()
+        registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario,maquina=self.maquina)
+        maquina_final=Maquina.objects.create(nombre='Extrusora')
+        registrar_pesaje(lote_id=lote.pk,etapa='EXTRUSION',kilos=Decimal('800'),usuario=self.operario,maquina=maquina_final)
         self.client.force_login(self.jefa)
         resp=self.client.get(reverse('exportar_excel'))
         self.assertEqual(resp.status_code,200)
         self.assertEqual(resp.content[:2],b'PK')
+        hoja=load_workbook(BytesIO(resp.content),read_only=True).active
+        encabezados=[celda.value for celda in hoja[1]]
+        fila=next(hoja.iter_rows(min_row=2,values_only=True))
+        valores=dict(zip(encabezados,fila))
+        self.assertEqual(valores['Máquina de triturado'],'Molino')
+        self.assertEqual(valores['Máquina de extrusión'],'Extrusora')
+        self.assertEqual(float(valores['Merma de triturado (kg)']),100)
+        self.assertEqual(float(valores['Merma de extrusión (kg)']),100)
     def test_operario_no_corrige_pesaje(self):
         lote=self.alta()
         self.client.force_login(self.operario)
