@@ -94,7 +94,7 @@ def nuevo_lote(request):
         {
             'form': form,
             'titulo': 'Registrar recepción',
-            'descripcion': 'El peso ingresado corresponde al pesaje inicial de la materia prima.',
+            'descripcion': 'El número del lote se asigna automáticamente. El peso ingresado corresponde al pesaje inicial de la materia prima.',
         },
     )
 

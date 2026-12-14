@@ -1,5 +1,6 @@
 """Reglas de negocio para recepción y trazabilidad de producción."""
 from decimal import Decimal
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -35,8 +36,18 @@ def crear_lote(*, form, usuario):
     peso = validar_positivo(form.cleaned_data['peso_inicial'])
     lote = form.save(commit=False)
     lote.creado_por = usuario
-    lote.full_clean()
+    lote.codigo = f'PENDIENTE-{uuid4().hex}'
+    lote.full_clean(exclude=['codigo'])
     lote.save()
+    secuencia = lote.pk
+    while True:
+        codigo = f'LOTE-{secuencia:06d}'
+        if not Lote.objects.filter(codigo=codigo).exclude(pk=lote.pk).exists():
+            break
+        secuencia += 1
+    lote.codigo = codigo
+    lote.full_clean()
+    lote.save(update_fields=['codigo'])
     Pesaje.objects.create(
         lote=lote,
         etapa='RECEPCION',

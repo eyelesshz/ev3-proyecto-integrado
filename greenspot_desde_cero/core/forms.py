@@ -12,7 +12,7 @@ class LoteForm(EstiloFormMixin,forms.ModelForm):
     peso_inicial = forms.DecimalField(label='Peso inicial (kg)', max_digits=12, decimal_places=3, min_value=Decimal('0.001'))
     class Meta:
         model=Lote
-        fields=['codigo','material','proveedor','turno','fecha','observaciones']
+        fields=['material','proveedor','turno','fecha','observaciones']
         widgets={'fecha':forms.DateInput(attrs={'type':'date'}),'observaciones':forms.Textarea(attrs={'rows':2})}
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)

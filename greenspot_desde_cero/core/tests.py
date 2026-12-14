@@ -24,18 +24,23 @@ class BaseGreenSpot(TestCase):
         cls.proveedor=Proveedor.objects.create(nombre='Proveedor de prueba')
         cls.turno=Turno.objects.create(nombre='Día')
         cls.maquina=Maquina.objects.create(nombre='Molino')
-    def alta(self,codigo='LOTE-001',material=None,peso='1000.000'):
-        form=LoteForm(data={'codigo':codigo,'material':(material or self.hdpe).pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','observaciones':'Prueba académica','peso_inicial':peso})
+    def alta(self,material=None,peso='1000.000'):
+        form=LoteForm(data={'material':(material or self.hdpe).pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','observaciones':'Prueba académica','peso_inicial':peso})
         assert form.is_valid(),form.errors
         return crear_lote(form=form,usuario=self.operario)
 
 class ReglasNegocioTest(BaseGreenSpot):
     def test_alta_crea_lote_recepcion_y_auditoria(self):
         lote=self.alta()
+        self.assertEqual(lote.codigo,f'LOTE-{lote.pk:06d}')
         self.assertEqual(lote.peso_inicial(),Decimal('1000.000'))
         self.assertEqual(lote.pesajes.count(),1)
         self.assertEqual(EventoPendiente.objects.count(),1)
         self.assertEqual(siguiente_etapa(lote),'TRITURADO')
+    def test_codigos_automaticos_son_unicos(self):
+        primero=self.alta()
+        segundo=self.alta()
+        self.assertNotEqual(primero.codigo,segundo.codigo)
     def test_secuencia_y_merma_correcta(self):
         lote=self.alta()
         registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('910'),usuario=self.operario)
@@ -61,19 +66,19 @@ class ReglasNegocioTest(BaseGreenSpot):
         with self.assertRaises(ValidationError):registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
         self.assertEqual(lote.pesajes.count(),2)
     def test_eps_suma_nueve_bloques_y_cierra(self):
-        lote=self.alta('EPS-1',material=self.eps)
+        lote=self.alta(material=self.eps)
         for n in range(1,10):registrar_bloque(lote_id=lote.pk,numero=n,kilos=Decimal('30'),usuario=self.operario)
         lote.refresh_from_db()
         self.assertEqual(lote.estado,'CERRADO')
         self.assertEqual(lote.peso_final(),Decimal('270'))
         self.assertEqual(lote.pallet.bloques.count(),9)
     def test_bloque_duplicado_no_se_guarda(self):
-        lote=self.alta('EPS-2',material=self.eps)
+        lote=self.alta(material=self.eps)
         registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
         with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
         self.assertEqual(BloqueEPS.objects.count(),1)
     def test_eps_no_supera_peso_entrada(self):
-        lote=self.alta('EPS-3',material=self.eps,peso='50')
+        lote=self.alta(material=self.eps,peso='50')
         with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('55'),usuario=self.operario)
     def test_correccion_audita_antes_despues(self):
         lote=self.alta()
@@ -92,8 +97,8 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.assertEqual(urlparse(respuesta['Location']).path,reverse('login'))
         self.assertEqual(parse_qs(urlparse(respuesta['Location']).query)['next'],[reverse('entrada_pesaje')])
     def test_entrada_pesaje_solo_muestra_lotes_abiertos(self):
-        abierto=self.alta('ABIERTO-1')
-        cerrado=self.alta('CERRADO-1')
+        abierto=self.alta()
+        cerrado=self.alta()
         Lote.objects.filter(pk=cerrado.pk).update(estado='CERRADO')
         self.client.force_login(self.operario)
         respuesta=self.client.get(reverse('entrada_pesaje'))
@@ -102,7 +107,7 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.assertNotContains(respuesta,cerrado.codigo)
         self.assertContains(respuesta,reverse('pesaje_nuevo',args=[abierto.pk]))
     def test_entrada_pesaje_envia_eps_al_formulario_de_bloque(self):
-        lote=self.alta('EPS-ABIERTO',material=self.eps)
+        lote=self.alta(material=self.eps)
         self.client.force_login(self.operario)
         respuesta=self.client.get(reverse('entrada_pesaje'))
         self.assertContains(respuesta,reverse('nuevo_bloque',args=[lote.pk]))
@@ -111,9 +116,12 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.assertEqual(self.client.get(reverse('entrada_pesaje')).status_code,403)
     def test_operario_crea_lote_por_formulario(self):
         self.client.force_login(self.operario)
-        resp=self.client.post(reverse('lote_nuevo'),{'codigo':'WEB-1','material':self.hdpe.pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','peso_inicial':'500.000','observaciones':''})
+        pagina=self.client.get(reverse('lote_nuevo'))
+        self.assertNotIn('codigo',pagina.context['form'].fields)
+        resp=self.client.post(reverse('lote_nuevo'),{'material':self.hdpe.pk,'proveedor':self.proveedor.pk,'turno':self.turno.pk,'fecha':'2026-11-18','peso_inicial':'500.000','observaciones':''})
         self.assertEqual(resp.status_code,302)
-        self.assertTrue(Lote.objects.filter(codigo='WEB-1').exists())
+        lote=Lote.objects.get()
+        self.assertEqual(lote.codigo,f'LOTE-{lote.pk:06d}')
     def test_usuario_sin_rol_no_puede_crear(self):
         self.client.force_login(self.sinrol)
         self.assertEqual(self.client.get(reverse('lote_nuevo')).status_code,403)
