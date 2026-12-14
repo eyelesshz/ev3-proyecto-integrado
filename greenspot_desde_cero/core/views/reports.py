@@ -1,3 +1,4 @@
+from decimal import Decimal
 from io import BytesIO
 
 from django.http import HttpResponse
@@ -51,50 +52,54 @@ def exportar_excel(request):
             'Compactado EPS (kg)',
             'Máquina de compactado EPS',
             'Merma de compactado EPS (kg)',
-            'Máquinas por bloque EPS',
+            'Peso total EPS (kg)',
+            'Bloques EPS registrados',
+            'Máquinas usadas EPS',
             'Merma (kg)',
             'Merma (%)',
             'Estado',
         ]
     )
     for lote in lotes:
+        es_eps = lote.material.codigo == 'EPS'
         pesajes = {pesaje.etapa: pesaje for pesaje in lote.pesajes.all()}
         pesos = {etapa: pesaje.kilos for etapa, pesaje in pesajes.items()}
-        bloques = (
-            lote.pallet.bloques.all()
-            if lote.material.codigo == 'EPS' and hasattr(lote, 'pallet')
-            else []
+        pallet = getattr(lote, 'pallet', None) if es_eps else None
+        bloques = list(pallet.bloques.all()) if pallet else []
+        peso_total_eps = sum((bloque.kilos for bloque in bloques), Decimal('0'))
+        maquinas_eps = ', '.join(
+            sorted({bloque.maquina.nombre for bloque in bloques if bloque.maquina_id})
         )
-        maquinas_por_bloque = '\n'.join(
-            f'Bloque {bloque.numero} ({bloque.kilos} kg): '
-            f'{bloque.maquina.nombre if bloque.maquina_id else "Sin máquina registrada"}'
-            for bloque in bloques
-        )
+        eps_completo = bool(pallet and len(bloques) == pallet.objetivo_bloques)
+        merma_total = lote.merma_kg() if not es_eps or eps_completo else None
+        merma_porcentaje = lote.merma_porcentaje() if not es_eps else None
         fila = [
             lote.codigo,
             lote.fecha.isoformat(),
             lote.material.codigo,
             lote.proveedor.nombre,
             lote.turno.nombre,
-            pesos.get('RECEPCION'),
-            pesos.get('TRITURADO'),
+            None if es_eps else pesos.get('RECEPCION'),
+            None if es_eps else pesos.get('TRITURADO'),
             pesajes['TRITURADO'].maquina.nombre
-            if pesajes.get('TRITURADO') and pesajes['TRITURADO'].maquina_id
+            if not es_eps and pesajes.get('TRITURADO') and pesajes['TRITURADO'].maquina_id
             else '',
-            merma_entre_etapas(pesos, 'RECEPCION', 'TRITURADO'),
-            pesos.get('EXTRUSION'),
+            None if es_eps else merma_entre_etapas(pesos, 'RECEPCION', 'TRITURADO'),
+            None if es_eps else pesos.get('EXTRUSION'),
             pesajes['EXTRUSION'].maquina.nombre
-            if pesajes.get('EXTRUSION') and pesajes['EXTRUSION'].maquina_id
+            if not es_eps and pesajes.get('EXTRUSION') and pesajes['EXTRUSION'].maquina_id
             else '',
-            merma_entre_etapas(pesos, 'TRITURADO', 'EXTRUSION'),
-            pesos.get('COMPACTADO'),
+            None if es_eps else merma_entre_etapas(pesos, 'TRITURADO', 'EXTRUSION'),
+            None if es_eps else pesos.get('COMPACTADO'),
             pesajes['COMPACTADO'].maquina.nombre
-            if pesajes.get('COMPACTADO') and pesajes['COMPACTADO'].maquina_id
+            if not es_eps and pesajes.get('COMPACTADO') and pesajes['COMPACTADO'].maquina_id
             else '',
-            merma_entre_etapas(pesos, 'RECEPCION', 'COMPACTADO'),
-            maquinas_por_bloque,
-            lote.merma_kg(),
-            lote.merma_porcentaje(),
+            None if es_eps else merma_entre_etapas(pesos, 'RECEPCION', 'COMPACTADO'),
+            peso_total_eps if es_eps else None,
+            len(bloques) if es_eps else None,
+            maquinas_eps if es_eps else '',
+            merma_total,
+            merma_porcentaje,
             lote.estado,
         ]
         ws.append([excel_seguro(valor) for valor in fila])
