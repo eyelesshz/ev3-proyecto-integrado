@@ -173,6 +173,7 @@ def nuevo_bloque(request, pk):
                 lote_id=lote.pk,
                 numero=form.cleaned_data['numero'],
                 kilos=form.cleaned_data['kilos'],
+                maquina=form.cleaned_data['maquina'],
                 usuario=request.user,
             )
         except (ValidationError, ValueError) as exc:

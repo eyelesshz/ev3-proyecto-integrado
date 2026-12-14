@@ -28,7 +28,7 @@ def merma_entre_etapas(pesos, etapa_anterior, etapa_actual):
 def exportar_excel(request):
     lotes = (
         Lote.objects.select_related('material', 'proveedor', 'turno', 'creado_por')
-        .prefetch_related('pesajes__maquina')
+        .prefetch_related('pesajes__maquina', 'pallet__bloques__maquina')
         .order_by('fecha', 'codigo')
     )
     wb = Workbook()
@@ -51,6 +51,7 @@ def exportar_excel(request):
             'Compactado EPS (kg)',
             'Máquina de compactado EPS',
             'Merma de compactado EPS (kg)',
+            'Máquinas por bloque EPS',
             'Merma (kg)',
             'Merma (%)',
             'Estado',
@@ -59,6 +60,16 @@ def exportar_excel(request):
     for lote in lotes:
         pesajes = {pesaje.etapa: pesaje for pesaje in lote.pesajes.all()}
         pesos = {etapa: pesaje.kilos for etapa, pesaje in pesajes.items()}
+        bloques = (
+            lote.pallet.bloques.all()
+            if lote.material.codigo == 'EPS' and hasattr(lote, 'pallet')
+            else []
+        )
+        maquinas_por_bloque = '\n'.join(
+            f'Bloque {bloque.numero} ({bloque.kilos} kg): '
+            f'{bloque.maquina.nombre if bloque.maquina_id else "Sin máquina registrada"}'
+            for bloque in bloques
+        )
         fila = [
             lote.codigo,
             lote.fecha.isoformat(),
@@ -81,6 +92,7 @@ def exportar_excel(request):
             if pesajes.get('COMPACTADO') and pesajes['COMPACTADO'].maquina_id
             else '',
             merma_entre_etapas(pesos, 'RECEPCION', 'COMPACTADO'),
+            maquinas_por_bloque,
             lote.merma_kg(),
             lote.merma_porcentaje(),
             lote.estado,

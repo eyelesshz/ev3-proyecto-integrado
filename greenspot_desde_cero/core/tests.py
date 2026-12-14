@@ -69,19 +69,19 @@ class ReglasNegocioTest(BaseGreenSpot):
         self.assertEqual(lote.pesajes.count(),2)
     def test_eps_suma_nueve_bloques_y_cierra(self):
         lote=self.alta(material=self.eps)
-        for n in range(1,10):registrar_bloque(lote_id=lote.pk,numero=n,kilos=Decimal('30'),usuario=self.operario)
+        for n in range(1,10):registrar_bloque(lote_id=lote.pk,numero=n,kilos=Decimal('30'),usuario=self.operario,maquina=self.maquina)
         lote.refresh_from_db()
         self.assertEqual(lote.estado,'CERRADO')
         self.assertEqual(lote.peso_final(),Decimal('270'))
         self.assertEqual(lote.pallet.bloques.count(),9)
     def test_bloque_duplicado_no_se_guarda(self):
         lote=self.alta(material=self.eps)
-        registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
-        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario)
+        registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario,maquina=self.maquina)
+        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('20'),usuario=self.operario,maquina=self.maquina)
         self.assertEqual(BloqueEPS.objects.count(),1)
     def test_eps_no_supera_peso_entrada(self):
         lote=self.alta(material=self.eps,peso='50')
-        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('55'),usuario=self.operario)
+        with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,numero=1,kilos=Decimal('55'),usuario=self.operario,maquina=self.maquina)
     def test_correccion_audita_antes_despues(self):
         lote=self.alta()
         pesaje=registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
@@ -130,6 +130,30 @@ class VistasYPermisosTest(BaseGreenSpot):
     def test_operario_no_exporta(self):
         self.client.force_login(self.operario)
         self.assertEqual(self.client.get(reverse('exportar_excel')).status_code,403)
+    def test_bloque_eps_requiere_maquina_y_la_exporta(self):
+        lote=self.alta(material=self.eps)
+        self.client.force_login(self.operario)
+        url=reverse('nuevo_bloque',args=[lote.pk])
+        datos={'numero':'1','kilos':'20.000'}
+        respuesta=self.client.post(url,datos)
+        self.assertEqual(respuesta.status_code,200)
+        self.assertEqual(lote.pallet.bloques.count(),0)
+        datos['maquina']=self.maquina.pk
+        respuesta=self.client.post(url,datos)
+        self.assertEqual(respuesta.status_code,302)
+        bloque=lote.pallet.bloques.get(numero=1)
+        self.assertEqual(bloque.maquina,self.maquina)
+        maquina_dos=Maquina.objects.create(nombre='Prensa EPS')
+        datos.update({'numero':'2','kilos':'20.000','maquina':maquina_dos.pk})
+        self.assertEqual(self.client.post(url,datos).status_code,302)
+        self.client.force_login(self.jefa)
+        respuesta=self.client.get(reverse('exportar_excel'))
+        self.assertEqual(respuesta.status_code,200)
+        hoja=load_workbook(BytesIO(respuesta.content),read_only=True).active
+        encabezados=[celda.value for celda in hoja[1]]
+        fila=next(hoja.iter_rows(min_row=2,values_only=True))
+        valores=dict(zip(encabezados,fila))
+        self.assertEqual(valores['Máquinas por bloque EPS'],'Bloque 1 (20.000 kg): Molino\nBloque 2 (20.000 kg): Prensa EPS')
     def test_jefatura_exporta_excel(self):
         lote=self.alta()
         registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario,maquina=self.maquina)

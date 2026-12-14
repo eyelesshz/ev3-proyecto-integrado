@@ -78,6 +78,7 @@ class BloqueEPS(models.Model):
     pallet = models.ForeignKey(PalletEPS,on_delete=models.CASCADE,related_name='bloques')
     numero = models.PositiveSmallIntegerField()
     kilos = models.DecimalField(max_digits=12,decimal_places=3,validators=[POSITIVO])
+    maquina = models.ForeignKey(Maquina,on_delete=models.PROTECT,null=True,blank=True)
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
     fecha = models.DateTimeField(auto_now_add=True)
     class Meta:
