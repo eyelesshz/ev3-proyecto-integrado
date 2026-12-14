@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from ..models import Correccion, Lote, Pesaje
+from ..models import BloqueEPS, Correccion, CorreccionBloqueEPS, Lote, Pesaje
 from .production import FLUJOS, emitir, validar_positivo
 
 
@@ -46,3 +46,50 @@ def corregir_pesaje(*, pesaje_id, kilos, motivo, usuario):
         },
     )
     return pesaje
+
+
+@transaction.atomic
+def corregir_bloque(*, bloque_id, kilos, motivo, usuario):
+    bloque = BloqueEPS.objects.select_for_update().select_related('pallet').get(pk=bloque_id)
+    lote = Lote.objects.select_for_update().get(pk=bloque.pallet.lote_id)
+    kilos = validar_positivo(kilos)
+    if len(motivo.strip()) < 10:
+        raise ValidationError('Explica el motivo (mínimo 10 caracteres).')
+
+    pallet = bloque.pallet
+    kilos_totales = pallet.total() - bloque.kilos + kilos
+    peso_inicial = lote.peso_inicial()
+    if peso_inicial is None or kilos_totales > peso_inicial:
+        raise ValidationError('La suma corregida de bloques supera el peso recibido.')
+
+    anterior = bloque.kilos
+    bloque.kilos = kilos
+    bloque.full_clean()
+    bloque.save(update_fields=['kilos'])
+    CorreccionBloqueEPS.objects.create(
+        bloque=bloque,
+        kilos_anteriores=anterior,
+        kilos_nuevos=kilos,
+        motivo=motivo,
+        realizado_por=usuario,
+    )
+
+    pesaje = Pesaje.objects.select_for_update().filter(lote=lote, etapa='COMPACTADO').first()
+    if pesaje:
+        pesaje.kilos = kilos_totales
+        pesaje.full_clean()
+        pesaje.save(update_fields=['kilos'])
+
+    emitir(
+        'correccion_bloque_eps',
+        {
+            'id_lote': lote.pk,
+            'id_bloque': bloque.pk,
+            'numero': bloque.numero,
+            'anterior': str(anterior),
+            'nuevo': str(kilos),
+            'actor': usuario.pk,
+            'motivo': motivo,
+        },
+    )
+    return bloque

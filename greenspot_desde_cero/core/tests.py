@@ -10,17 +10,19 @@ from django.test import TestCase
 from django.urls import reverse
 from openpyxl import load_workbook
 from .forms import LoteForm
-from .models import BloqueEPS, Correccion, EventoPendiente, Lote, Maquina, Material, Pesaje, Proveedor, Turno
-from .services import crear_lote,registrar_bloque,registrar_pesaje,corregir_pesaje,siguiente_etapa
+from .models import BloqueEPS, Correccion, CorreccionBloqueEPS, EventoPendiente, Lote, Maquina, Material, Pesaje, Proveedor, Turno
+from .services import crear_lote,registrar_bloque,registrar_pesaje,corregir_bloque,corregir_pesaje,siguiente_etapa
 
 class BaseGreenSpot(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.operario=User.objects.create_user(username='operario',password='ContrasenaSegura012!')
         cls.jefa=User.objects.create_user(username='jefatura',password='ContrasenaSegura012!')
+        cls.ti=User.objects.create_user(username='ti',password='ContrasenaSegura012!')
         cls.sinrol=User.objects.create_user(username='invitado',password='ContrasenaSegura012!')
         g,_=Group.objects.get_or_create(name='Operario');cls.operario.groups.add(g)
         g,_=Group.objects.get_or_create(name='Jefatura');cls.jefa.groups.add(g)
+        g,_=Group.objects.get_or_create(name='TI');cls.ti.groups.add(g)
         cls.hdpe=Material.objects.create(codigo='HDPE',nombre='Alta densidad')
         cls.eps=Material.objects.create(codigo='EPS',nombre='Plumavit')
         cls.proveedor=Proveedor.objects.create(nombre='Proveedor de prueba')
@@ -83,6 +85,38 @@ class ReglasNegocioTest(BaseGreenSpot):
     def test_eps_no_supera_peso_entrada(self):
         lote=self.alta(material=self.eps,peso='50')
         with self.assertRaises(ValidationError):registrar_bloque(lote_id=lote.pk,kilos=Decimal('55'),usuario=self.operario,maquina=self.maquina)
+    def test_corregir_bloque_actualiza_total_y_audita(self):
+        lote=self.alta(material=self.eps,peso='200')
+        for _ in range(9):
+            registrar_bloque(lote_id=lote.pk,kilos=Decimal('10'),usuario=self.operario,maquina=self.maquina)
+        bloque=lote.pallet.bloques.get(numero=1)
+        corregir_bloque(
+            bloque_id=bloque.pk,
+            kilos=Decimal('12'),
+            motivo='Se corrigió el peso registrado por error.',
+            usuario=self.jefa,
+        )
+        bloque.refresh_from_db()
+        self.assertEqual(bloque.kilos,Decimal('12'))
+        correccion=CorreccionBloqueEPS.objects.get(bloque=bloque)
+        self.assertEqual(correccion.kilos_anteriores,Decimal('10'))
+        self.assertEqual(correccion.kilos_nuevos,Decimal('12'))
+        self.assertEqual(lote.pesajes.get(etapa='COMPACTADO').kilos,Decimal('92'))
+    def test_corregir_bloque_no_supera_peso_recibido(self):
+        lote=self.alta(material=self.eps,peso='100')
+        for _ in range(9):
+            registrar_bloque(lote_id=lote.pk,kilos=Decimal('10'),usuario=self.operario,maquina=self.maquina)
+        bloque=lote.pallet.bloques.get(numero=1)
+        with self.assertRaises(ValidationError):
+            corregir_bloque(
+                bloque_id=bloque.pk,
+                kilos=Decimal('21'),
+                motivo='Se corrige el peso del bloque.',
+                usuario=self.jefa,
+            )
+        bloque.refresh_from_db()
+        self.assertEqual(bloque.kilos,Decimal('10'))
+        self.assertFalse(CorreccionBloqueEPS.objects.filter(bloque=bloque).exists())
     def test_correccion_audita_antes_despues(self):
         lote=self.alta()
         pesaje=registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario)
@@ -178,6 +212,19 @@ class VistasYPermisosTest(BaseGreenSpot):
         lote=self.alta()
         self.client.force_login(self.operario)
         self.assertEqual(self.client.get(reverse('corregir_pesaje',args=[lote.pesajes.first().pk])).status_code,403)
+    def test_jefatura_y_ti_pueden_corregir_bloque_eps(self):
+        lote=self.alta(material=self.eps)
+        bloque=registrar_bloque(lote_id=lote.pk,kilos=Decimal('20'),usuario=self.operario,maquina=self.maquina)
+        url=reverse('corregir_bloque',args=[bloque.pk])
+        self.client.force_login(self.ti)
+        self.assertEqual(self.client.get(url).status_code,200)
+        self.client.force_login(self.operario)
+        self.assertEqual(self.client.get(url).status_code,403)
+        self.client.force_login(self.jefa)
+        respuesta=self.client.post(url,{'kilos':'22','motivo':'Ajuste por error de digitación.'})
+        self.assertEqual(respuesta.status_code,302)
+        bloque.refresh_from_db()
+        self.assertEqual(bloque.kilos,Decimal('22'))
     def test_qr_es_png(self):
         lote=self.alta()
         self.client.force_login(self.operario)

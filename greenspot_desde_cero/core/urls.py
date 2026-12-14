@@ -12,5 +12,6 @@ urlpatterns=[
     path('lotes/<int:pk>/bloques/',views.nuevo_bloque,name='nuevo_bloque'),
     path('lotes/<int:pk>/qr.png',views.codigo_qr,name='lote_qr'),
     path('pesajes/<int:pk>/corregir/',views.corregir,name='corregir_pesaje'),
+    path('bloques/<int:pk>/corregir/',views.corregir_bloque_view,name='corregir_bloque'),
     path('exportar/excel/',views.exportar_excel,name='exportar_excel'),
 ]

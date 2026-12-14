@@ -114,9 +114,9 @@ def detalle_lote(request, pk):
             'pesajes': lote.pesajes.select_related('maquina', 'registrado_por'),
             'siguiente': siguiente_etapa(lote),
             'puede_registrar': tiene_rol(request.user, 'Operario', 'Jefatura'),
-            'puede_corregir': tiene_rol(request.user, 'Jefatura'),
+            'puede_corregir': tiene_rol(request.user, 'Jefatura', 'TI'),
             'bloques': (
-                lote.pallet.bloques.all()
+                lote.pallet.bloques.select_related('maquina', 'registrado_por').all()
                 if lote.material.codigo == 'EPS' and hasattr(lote, 'pallet')
                 else []
             ),

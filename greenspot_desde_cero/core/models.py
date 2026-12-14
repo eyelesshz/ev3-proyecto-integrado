@@ -93,6 +93,14 @@ class Correccion(models.Model):
     realizado_por = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
     fecha = models.DateTimeField(auto_now_add=True)
 
+class CorreccionBloqueEPS(models.Model):
+    bloque = models.ForeignKey(BloqueEPS,on_delete=models.PROTECT,related_name='correcciones')
+    kilos_anteriores = models.DecimalField(max_digits=12,decimal_places=3)
+    kilos_nuevos = models.DecimalField(max_digits=12,decimal_places=3)
+    motivo = models.CharField(max_length=500)
+    realizado_por = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    fecha = models.DateTimeField(auto_now_add=True)
+
 class EventoPendiente(models.Model):
     id_evento = models.UUIDField(default=uuid.uuid4,unique=True,editable=False)
     tipo = models.CharField(max_length=60)

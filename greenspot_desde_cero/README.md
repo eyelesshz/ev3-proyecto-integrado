@@ -13,7 +13,7 @@ Este proyecto **no es un producto aprobado por la empresa ni un despliegue real*
 - Trazabilidad EPS (simplificada): recepción → 9 bloques → compactado. **El número y las reglas exactas requieren validación con GreenSpot**.
 - Cálculo de merma en kg y porcentaje: `(peso inicial - último peso) / peso inicial * 100`.
 - Prevención de pesos negativos, etapas fuera de orden y repeticiones de etapa.
-- Correcciones de jefatura con motivo, valores anterior/nuevo y auditoría.
+- Correcciones auditadas de jefatura/TI para pesajes y bloques EPS, con motivo y valores anterior/nuevo.
 - Exportación XLSX usando openpyxl. **No reproduce todavía la planilla exacta de GreenSpot porque no se adjuntó el modelo original**.
 - QR por lote que lleva a su página de trazabilidad, y un QR fijo de planta que abre la selección de lotes abiertos para registrar pesajes tras iniciar sesión.
 - Pantalla de escaneo con `BarcodeDetector` cuando el navegador es compatible (alternativa manual incluida).

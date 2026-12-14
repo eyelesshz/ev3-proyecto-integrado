@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import BloqueEPS,Correccion,EventoPendiente,Lote,Maquina,Material,PalletEPS,Pesaje,Proveedor,Turno
+from .models import BloqueEPS,Correccion,CorreccionBloqueEPS,EventoPendiente,Lote,Maquina,Material,PalletEPS,Pesaje,Proveedor,Turno
 @admin.register(Lote)
 class LoteAdmin(admin.ModelAdmin):
     list_display=('codigo','material','proveedor','turno','fecha','estado','creado_por')
@@ -21,10 +21,24 @@ class CorreccionAdmin(admin.ModelAdmin):
     def has_add_permission(self,request):return False
     def has_change_permission(self,request,obj=None):return False
     def has_delete_permission(self,request,obj=None):return False
+@admin.register(CorreccionBloqueEPS)
+class CorreccionBloqueEPSAdmin(admin.ModelAdmin):
+    list_display=('bloque','kilos_anteriores','kilos_nuevos','realizado_por','fecha')
+    readonly_fields=('bloque','kilos_anteriores','kilos_nuevos','motivo','realizado_por','fecha')
+    def has_add_permission(self,request):return False
+    def has_change_permission(self,request,obj=None):return False
+    def has_delete_permission(self,request,obj=None):return False
+@admin.register(BloqueEPS)
+class BloqueEPSAdmin(admin.ModelAdmin):
+    list_display=('pallet','numero','kilos','maquina','registrado_por','fecha')
+    readonly_fields=('pallet','numero','kilos','maquina','registrado_por','fecha')
+    def has_add_permission(self,request):return False
+    def has_change_permission(self,request,obj=None):return False
+    def has_delete_permission(self,request,obj=None):return False
 @admin.register(EventoPendiente)
 class EventoAdmin(admin.ModelAdmin):
     list_display=('id_evento','tipo','creado_en','enviado_en')
     def has_add_permission(self,request):return False
     def has_change_permission(self,request,obj=None):return False
     def has_delete_permission(self,request,obj=None):return False
-admin.site.register([Material,Proveedor,Turno,Maquina,PalletEPS,BloqueEPS])
+admin.site.register([Material,Proveedor,Turno,Maquina,PalletEPS])

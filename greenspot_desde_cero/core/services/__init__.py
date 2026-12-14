@@ -1,4 +1,4 @@
-from .audit import corregir_pesaje
+from .audit import corregir_bloque, corregir_pesaje
 from .production import (
     crear_lote,
     emitir,
@@ -9,6 +9,7 @@ from .production import (
 )
 
 __all__ = [
+    'corregir_bloque',
     'corregir_pesaje',
     'crear_lote',
     'emitir',
