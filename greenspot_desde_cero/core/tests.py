@@ -186,22 +186,25 @@ class VistasYPermisosTest(BaseGreenSpot):
         self.client.force_login(self.jefa)
         respuesta=self.client.get(reverse('exportar_excel'))
         self.assertEqual(respuesta.status_code,200)
-        hoja=load_workbook(BytesIO(respuesta.content),read_only=True).active
+        libro=load_workbook(BytesIO(respuesta.content),read_only=True)
+        self.assertEqual(libro.sheetnames,['Producción HDPE-LDPE','Producción EPS'])
+        self.assertEqual(libro['Producción HDPE-LDPE'].max_row,1)
+        hoja=libro['Producción EPS']
         encabezados=[celda.value for celda in hoja[1]]
         fila=next(hoja.iter_rows(min_row=2,values_only=True))
         valores=dict(zip(encabezados,fila))
         self.assertEqual(float(valores['Peso total EPS (kg)']),40)
         self.assertEqual(valores['Bloques EPS registrados'],2)
         self.assertEqual(valores['Máquinas usadas EPS'],'Molino, Prensa EPS')
-        self.assertIsNone(valores['Merma (kg)'])
-        self.assertIsNone(valores['Merma (%)'])
-        self.assertIsNone(valores['Recepción (kg)'])
-        self.assertIsNone(valores['Compactado EPS (kg)'])
-        self.assertNotIn('Máquinas por bloque EPS',encabezados)
+        self.assertIsNone(valores['Merma final (kg)'])
+        self.assertIsNone(valores['Merma final (%)'])
+        self.assertNotIn('Merma de triturado (kg)',encabezados)
+        self.assertNotIn('Merma de extrusión (kg)',encabezados)
+        self.assertNotIn('Merma de compactado EPS (kg)',encabezados)
         for _ in range(7):
             registrar_bloque(lote_id=lote.pk,kilos=Decimal('20'),usuario=self.operario,maquina=maquina_dos)
         respuesta=self.client.get(reverse('exportar_excel'))
-        hoja=load_workbook(BytesIO(respuesta.content),read_only=True).active
+        hoja=load_workbook(BytesIO(respuesta.content),read_only=True)['Producción EPS']
         fila=next(
             fila
             for fila in hoja.iter_rows(min_row=2,values_only=True)
@@ -210,8 +213,8 @@ class VistasYPermisosTest(BaseGreenSpot):
         valores=dict(zip(encabezados,fila))
         self.assertEqual(float(valores['Peso total EPS (kg)']),180)
         self.assertEqual(valores['Bloques EPS registrados'],9)
-        self.assertEqual(float(valores['Merma (kg)']),820)
-        self.assertIsNone(valores['Merma (%)'])
+        self.assertEqual(float(valores['Merma final (kg)']),820)
+        self.assertEqual(float(valores['Merma final (%)']),82)
     def test_jefatura_exporta_excel(self):
         lote=self.alta()
         registrar_pesaje(lote_id=lote.pk,etapa='TRITURADO',kilos=Decimal('900'),usuario=self.operario,maquina=self.maquina)
@@ -221,14 +224,18 @@ class VistasYPermisosTest(BaseGreenSpot):
         resp=self.client.get(reverse('exportar_excel'))
         self.assertEqual(resp.status_code,200)
         self.assertEqual(resp.content[:2],b'PK')
-        hoja=load_workbook(BytesIO(resp.content),read_only=True).active
+        libro=load_workbook(BytesIO(resp.content),read_only=True)
+        self.assertEqual(libro.sheetnames,['Producción HDPE-LDPE','Producción EPS'])
+        hoja=libro['Producción HDPE-LDPE']
         encabezados=[celda.value for celda in hoja[1]]
         fila=next(hoja.iter_rows(min_row=2,values_only=True))
         valores=dict(zip(encabezados,fila))
         self.assertEqual(valores['Máquina de triturado'],'Molino')
         self.assertEqual(valores['Máquina de extrusión'],'Extrusora')
-        self.assertEqual(float(valores['Merma de triturado (kg)']),100)
-        self.assertEqual(float(valores['Merma de extrusión (kg)']),100)
+        self.assertEqual(float(valores['Merma final (kg)']),200)
+        self.assertAlmostEqual(valores['Merma final (%)'],20)
+        self.assertNotIn('Merma de triturado (kg)',encabezados)
+        self.assertNotIn('Merma de extrusión (kg)',encabezados)
     def test_operario_no_corrige_pesaje(self):
         lote=self.alta()
         self.client.force_login(self.operario)
