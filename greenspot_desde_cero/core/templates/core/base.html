@@ -24,19 +24,19 @@
         <div class="menu-label">OPERACIONES</div>
 
         <nav aria-label="Navegación principal">
-            <a href="{% url 'inicio' %}" class="nav-link">
+            <a href="{% url 'inicio' %}" class="nav-link" {% if request.resolver_match.url_name == 'inicio' %}aria-current="page"{% endif %}>
                 ⌂ <span>Panel principal</span>
             </a>
 
-            <a href="{% url 'lotes' %}" class="nav-link">
+            <a href="{% url 'lotes' %}" class="nav-link" {% if request.resolver_match.url_name == 'lotes' or request.resolver_match.url_name == 'lote_detalle' or request.resolver_match.url_name == 'entrada_pesaje' or request.resolver_match.url_name == 'pesaje_nuevo' or request.resolver_match.url_name == 'nuevo_bloque' or request.resolver_match.url_name == 'corregir_pesaje' or request.resolver_match.url_name == 'corregir_bloque' %}aria-current="page"{% endif %}>
                 ▦ <span>Lotes y trazabilidad</span>
             </a>
 
-            <a href="{% url 'escanear_qr' %}" class="nav-link">
+            <a href="{% url 'escanear_qr' %}" class="nav-link" {% if request.resolver_match.url_name == 'escanear_qr' %}aria-current="page"{% endif %}>
                 ▣ <span>Escanear código QR</span>
             </a>
 
-            <a href="{% url 'lote_nuevo' %}" class="nav-link">
+            <a href="{% url 'lote_nuevo' %}" class="nav-link" {% if request.resolver_match.url_name == 'lote_nuevo' %}aria-current="page"{% endif %}>
                 ＋ <span>Nueva recepción</span>
             </a>
 

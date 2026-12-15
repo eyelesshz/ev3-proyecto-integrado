@@ -151,6 +151,26 @@ class VistasYPermisosTest(BaseGreenSpot):
     def test_usuario_sin_rol_no_puede_abrir_entrada_pesaje(self):
         self.client.force_login(self.sinrol)
         self.assertEqual(self.client.get(reverse('entrada_pesaje')).status_code,403)
+    def test_menu_resalta_la_seccion_actual(self):
+        lote=self.alta()
+        self.client.force_login(self.operario)
+        paginas=[
+            (reverse('inicio'),reverse('inicio')),
+            (reverse('lotes'),reverse('lotes')),
+            (reverse('lote_detalle',args=[lote.pk]),reverse('lotes')),
+            (reverse('entrada_pesaje'),reverse('lotes')),
+            (reverse('escanear_qr'),reverse('escanear_qr')),
+            (reverse('lote_nuevo'),reverse('lote_nuevo')),
+        ]
+        for pagina,enlace_activo in paginas:
+            with self.subTest(pagina=pagina):
+                respuesta=self.client.get(pagina)
+                self.assertEqual(respuesta.status_code,200)
+                self.assertContains(
+                    respuesta,
+                    f'href="{enlace_activo}" class="nav-link" aria-current="page"',
+                )
+                self.assertEqual(respuesta.content.count(b'aria-current="page"'),1)
     def test_operario_crea_lote_por_formulario(self):
         self.client.force_login(self.operario)
         pagina=self.client.get(reverse('lote_nuevo'))
